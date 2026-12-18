@@ -1,0 +1,105 @@
+LABORATORIUM 11 - BEZPIECZEŃSTWO PROGRAMÓW W JĘZYKU C
+
+JAK SIĘ PRZYGOTOWAĆ
+
+Ten materiał zawiera zakres, objaśnienia i ćwiczenia do przygotowania przed zajęciami.
+Pracuj na przykładach podanych poniżej. Odpowiedzi możesz najpierw opracować na kartce;
+uruchomienie przykładów pomaga sprawdzić rozumowanie. Źródła na końcu są uzupełniające.
+Na zajęcia przynieś własne notatki i przygotuj dostęp do swojego repozytorium.
+
+ZAKRES DO NAUCZENIA SIĘ
+
+- Napisy w C: tablica znaków, terminator NUL, sizeof a strlen. Ile znaków mieści char t[8].
+- strcpy, strcat, strcmp, memcpy, snprintf: które znają rozmiar bufora docelowego, a które nie.
+- Układ pól struktury w pamięci. Zapis poza tablicę jako niezdefiniowane zachowanie (UB).
+- Stos i sterta. malloc i free, miejsce na NUL, użycie pamięci po zwolnieniu.
+- Typy całkowite: int i unsigned int, size_t, zakresy, konwersje ze znakiem i bez znaku.
+  Co się dzieje, gdy wartość 4294967295 trafi do zmiennej typu int.
+- scanf / sscanf i format %u. Parsowanie liczb przez strtol: errno, ERANGE, wskaźnik końca.
+- Walidacja wejścia przez jawne reguły i listę dozwolonych znaków. Kody wyjścia programu.
+- GCC: ostrzeżenia -Wall -Wextra -Wconversion -Wformat=2 -Wformat-signedness, -Werror.
+- Mechanizmy ochrony: _FORTIFY_SOURCE, AddressSanitizer, UndefinedBehaviorSanitizer,
+  stack protector i ASLR. Co każdy z nich wykrywa, a czego nie.
+
+PRZED ZAJĘCIAMI
+
+1. Przeczytaj objaśnienia i przeanalizuj poniższy krótki program.
+2. Oblicz wyniki bez uruchamiania; opcjonalnie sprawdź je własnym kompilatorem C.
+3. Zapisz przypadki graniczne dla napisu długości 0, 7 i 8 oraz liczby spoza zakresu.
+
+OBJAŚNIENIA I PRZYKŁAD
+
+Napis w C kończy bajt NUL ('\0'). char t[8] mieści najwyżej 7 jednobajtowych znaków
+i terminator. sizeof t w miejscu deklaracji daje rozmiar tablicy; strlen liczy bajty
+przed NUL. Dla wskaźnika sizeof daje rozmiar wskaźnika, a nie zaalokowanego obszaru.
+
+Samodzielny przykład:
+  #include <stdio.h>
+  #include <string.h>
+  int main(void) {
+      char t[8] = "kot";
+      printf("%zu %zu\n", sizeof t, strlen(t));
+      int n = snprintf(t, sizeof t, "%s", "12345678");
+      printf("%d %s\n", n, t);
+      return 0;
+  }
+Oczekiwane linie: 8 3 oraz 8 1234567. snprintf zwraca wymaganą długość bez NUL;
+wynik >= rozmiar bufora sygnalizuje obcięcie. Przy poprawnym wywołaniu i rozmiarze > 0
+zapisuje NUL. strncpy nie gwarantuje NUL, gdy źródło ma co najmniej podaną długość.
+GCC może ostrzec o celowym obcięciu w tym przykładzie (-Wformat-truncation).
+Do obserwacji wyniku kompiluj go bez -Werror; ostrzeżenie jest częścią analizy.
+
+strcpy i strcat nie znają pojemności celu. memcpy kopiuje podaną liczbę bajtów, ale sam
+nie sprawdza pojemności i nie dodaje NUL. strcmp porównuje napisy zakończone NUL.
+Wyjście poza tablicę jest UB: awaria, pozorne działanie lub zmiana sąsiednich danych
+nie stanowią przewidywalnego kontraktu. Pola struktury mogą być rozdzielone wyrównaniem.
+malloc przydziela pamięć na stercie; potrzebujesz miejsca również na NUL i sprawdzenia
+wyniku przydziału. Po free nie wolno czytać ani zapisywać tego obszaru.
+
+size_t jest typem bez znaku używanym do rozmiarów. Zakresy typów sprawdzaj w limits.h;
+64-bitowy system nie oznacza 64-bitowego int. Dla typowego GCC/Linux int ma 32 bity
+i konwersja (int)4294967295u daje -1. Nie używaj takiej konwersji jako walidacji zakresu.
+scanf("%u", ...) nie gwarantuje odrzucenia znaku minus. Przy strtol ustaw errno = 0,
+sprawdź, czy odczytano cyfry, czy pozostał niedozwolony sufiks, czy errno == ERANGE
+oraz czy wynik mieści się w zakresie aplikacji PRZED rzutowaniem. Jeśli reguły zabraniają
+spacji lub znaku, sprawdź je osobno; strtol sam je dopuszcza.
+
+Ostrzeżenia -Wall -Wextra -Wconversion -Wformat=2 pomagają wykryć problemy typów i formatów.
+AddressSanitizer wykrywa wiele dostępów poza pamięcią i użycie po free podczas wykonania;
+UndefinedBehaviorSanitizer wybrane postacie UB. Nie wykrywają wszystkich błędów.
+_FORTIFY_SOURCE wzmacnia wybrane operacje biblioteczne, stack protector wykrywa część
+uszkodzeń stosu, ASLR utrudnia przewidywanie adresów. Żadne nie zastępuje poprawnej walidacji.
+
+SAMOKONTROLA
+
+1. Ile bajtów kopiuje strcpy dla napisu "12345678"? Czy zmieści go char t[8]?
+2. Jaki wynik snprintf świadczy o obcięciu? Co trzeba uwzględnić przy rozmiarze 0?
+3. Jak zweryfikujesz napis "12x" i wartość 4294967295 przed konwersją do 32-bitowego int?
+
+ODPOWIEDZI DO SAMOKONTROLI
+
+1. Dziewięć, razem z NUL. Nie zmieści się.
+2. Nieujemny wynik >= rozmiar bufora. Przy rozmiarze 0 nic nie jest zapisywane, także NUL.
+3. Odrzuć nieprzetworzony sufiks x oraz wartość przekraczającą INT_MAX (2147483647).
+
+ZASADY
+
+Trzy zadania po 1 pkt. 90 minut (2 x 45).
+Poprawki piszesz samodzielnie w przygotowanych szkieletach. Kontener zapewnia kompilator
+i narzędzia, a skrypt testy.sh kompiluje programy i uruchamia wejścia z poleceń.
+Celowo błędne programy uruchamiasz wyłącznie lokalnie.
+Dozwolone są materiały ISOD, dokumentacja, własne notatki i wcześniej przygotowany własny kod.
+Podczas zajęć wyłącz czaty i podpowiedzi oparte na LLM. Wyjaśniasz wyniki i poprawki.
+Oddajesz jeden plik PDF z raportem; kod i pozostałe pliki umieszczasz na GitHubie.
+Nazwa pliku jest dowolna. Termin oddania: piątek 18 grudnia.
+
+ŹRÓDŁA UZUPEŁNIAJĄCE
+
+- ISOD: Laboratorium 11 (Bezpieczeństwo oprogramowania - język C).
+- SEI CERT C Coding Standard: https://wiki.sei.cmu.edu/confluence/display/c
+  (STR31-C rozmiar bufora na napisy, INT31-C konwersje całkowite, ERR34-C konwersja napisu na liczbę)
+- GCC, opcje ostrzeżeń: https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html
+- GCC, sanityzery: https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html
+- AddressSanitizer: https://github.com/google/sanitizers/wiki/AddressSanitizer
+- strtol: https://man7.org/linux/man-pages/man3/strtol.3.html
+- _FORTIFY_SOURCE: https://man7.org/linux/man-pages/man7/feature_test_macros.7.html
